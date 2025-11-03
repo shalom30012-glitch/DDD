@@ -1,0 +1,1331 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2708
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 <!DOCTYPE html>\
+<html lang="en">\
+<head>\
+    <meta charset="UTF-8">\
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">\
+    <title>Forest Quiz Showdown</title>\
+    <!-- Tailwind CSS CDN -->\
+    <script src="https://cdn.tailwindcss.com"></script>\
+    <!-- Firebase SDKs -->\
+    <script type="module">\
+        // Import Firebase modules\
+        import \{ initializeApp \} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";\
+        import \{ \
+            getAuth, \
+            signInAnonymously, \
+            onAuthStateChanged \
+        \} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";\
+        import \{ \
+            getFirestore, \
+            doc, \
+            setDoc, \
+            getDoc, \
+            onSnapshot, \
+            updateDoc,\
+            runTransaction,\
+            arrayUnion\
+        \} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";\
+\
+        // --- 1. PASTE YOUR FIREBASE CONFIG HERE ---\
+        // This is your actual config from Firebase\
+        const firebaseConfig = \{\
+            apiKey: "AIzaSyBmEXlZLF4kfn-7BDpHlQHDVi5v-E6UyuI",\
+            authDomain: "hhghh-4abdb.firebaseapp.com",\
+            projectId: "hhghh-4abdb",\
+            storageBucket: "hhghh-4abdb.firebasestorage.app",\
+            messagingSenderId: "4760276756",\
+            appId: "1:4760276756:web:071f25fe30f589b2fefc01",\
+            measurementId: "G-HMTXTYPBB8"\
+        \};\
+        // --- END OF CONFIG ---\
+\
+        // This can be any string, it just organizes the database\
+        const APP_ID = "forest-quiz-game"; \
+\
+        // --- App State ---\
+        let app = null;\
+        let auth = null;\
+        let db = null;\
+        let userId = null;\
+        let currentGameId = null;\
+        let gameUnsubscribe = null; \
+        let localPlayerName = '';\
+\
+        // --- All Questions (Parsed from PDF) ---\
+        const allQuestions = [\
+            // Checkpoint 1 (Q 1-5)\
+            \{\
+                id: 1,\
+                question: "You are working on a burns unit and one of your acutely ill patients is exhibiting signs and symptoms of third spacing. Based on this change in status, you should expect the patient to exhibit signs and symptoms of what imbalance?",\
+                options: ["Metabolic alkalosis", "Hypermagnesemia", "Hypercalcemia", "Hypovolemia"],\
+                correct: ["Hypovolemia"]\
+            \},\
+            \{\
+                id: 2,\
+                question: "A client with a history of breast cancer treated with mastectomy and chemotherapy five years ago presents with a persistent cough and shortness of breath. A CT scan reveals a small nodule with no infiltrates in the lung. Which step should the nurse anticipate as the next part of the client's care?",\
+                options: [\
+                    "a. Immediate initiation of broad-spectrum antibiotics to treat potential pneumonia",\
+                    "b. Notify the physician for a referral to a pulmonologist for bronchoscopy and biopsy of the lung nodule",\
+                    "c. Administration of another dose of chemotherapy targeting breast cancer cells",\
+                    "d. Scheduling the client for a thoracotomy and resection of the lung nodule"\
+                ],\
+                correct: ["b. Notify the physician for a referral to a pulmonologist for bronchoscopy and biopsy of the lung nodule"]\
+            \},\
+            \{\
+                id: 3,\
+                question: "A nurse is working with a client who has chosen to enroll in hospice care. The client's family is unfamiliar with the concept and has many questions. What should the nurse explain as the primary focus of hospice care?",\
+                options: [\
+                    "a. To provide aggressive treatment to extend the client's life as long as possible",\
+                    "b. To focus on quality of life and preparation for death without hastening death or prolonging life",\
+                    "c. To conduct research on the client's illness to contribute to medical knowledge",\
+                    "d. To isolate the client from family to manage symptoms more effectively"\
+                ],\
+                correct: ["b. To focus on quality of life and preparation for death without hastening death or prolonging life"]\
+            \},\
+            \{\
+                id: 4,\
+                question: "A client with breast cancer is experiencing chemotherapy-induced peripheral neuropathy. The nurse is developing a plan of care. Which intervention should the nurse include to promote client safety?",\
+                options: [\
+                    "a. Encourage the client to wear tight-fitting shoes to improve sensation in the feet",\
+                    "b. Advise the client to use a heating pad on the feet to improve circulation",\
+                    "c. Instruct the client to inspect the feet daily for injuries that may go unnoticed",\
+                    "d. Recommend high-impact aerobic exercises to improve nerve function"\
+                ],\
+                correct: ["c. Instruct the client to inspect the feet daily for injuries that may go unnoticed"]\
+            \},\
+            \{\
+                id: 5,\
+                question: "A nurse is working with a client who has expressed a desire for culturally sensitive care at the end of life. Which assessment questions are most appropriate for the nurse to ask to ensure that the client's wishes are respected?",\
+                options: [\
+                    "a. \\"Would you like to discuss your financial situation and funeral expenses?\\"",\
+                    "b. \\"Can you tell me about any cultural or spiritual practices that are important for your care?\\"",\
+                    "c. \\"Do you believe that your illness is a result of cultural beliefs or practices?\\"",\
+                    "d. \\"Should we avoid discussing your prognosis to maintain a positive outlook?\\""\
+                ],\
+                correct: ["b. \\"Can you tell me about any cultural or spiritual practices that are important for your care?\\""]\
+            \},\
+            // Checkpoint 2 (Q 6-10)\
+            \{\
+                id: 6,\
+                question: "A client with a history of vomiting and diarrhea presents with signs of fluid volume deficit. The client's lab report indicates that the client's blood urea nitrogen (BUN)-serum creatinine ratio is 25:1. Which nursing action is a priority to address the client's condition?",\
+                options: [\
+                    "a. Administer a hypotonic electrolyte solution to correct the fluid imbalance",\
+                    "b. Encourage the client to drink small, frequent sips of water",\
+                    "c. Initiate an intravenous infusion of isotonic electrolyte solution",\
+                    "d. Educate the client on the need for a low-protein diet"\
+                ],\
+                correct: ["c. Initiate an intravenous infusion of isotonic electrolyte solution"]\
+            \},\
+            \{\
+                id: 7,\
+                question: "A client with chronic kidney disease presents with signs of fluid volume excess (FVE), including edema, distended jugular veins, and crackles upon lung auscultation. The client is adhering to a sodium-restricted diet but continues to experience fluid retention. Which nursing action is most important for managing this condition?",\
+                options: [\
+                    "a. Encourage the client to increase their diuretic dosage",\
+                    "b. Administer a loop diuretic as prescribed and monitor electrolyte levels",\
+                    "c. Teach the client to read food labels to identify hidden sodium",\
+                    "d. Communicate with the client on the importance of measuring all intake and output"\
+                ],\
+                correct: ["b. Administer a loop diuretic as prescribed and monitor electrolyte levels"]\
+            \},\
+            \{\
+                id: 8,\
+                question: "A client is admitted with severe dehydration. The healthcare provider orders an IV solution to correct the deficit. Which IV solution would be most appropriate to administer to achieve this goal?",\
+                options: ["a. 3% Saline", "b. Dextrose 10% in water", "c. 0.9% Normal Saline", "d. 0.45% Normal Saline"],\
+                correct: ["c. 0.9% Normal Saline"]\
+            \},\
+            \{\
+                id: 9,\
+                question: "A client with a history of heart failure is admitted to the emergency department with signs of dehydration. The healthcare provider orders an isotonic intravenous solution. Which action is a priority for the nurse to ensure client safety?",\
+                options: [\
+                    "a. Administer the isotonic solution rapidly to quickly correct the dehydration",\
+                    "b. Monitor the client for signs of fluid overload during administration",\
+                    "c. Ask the provider to substitute the isotonic solution with a hypotonic solution",\
+                    "d. Administer the isotonic solution only after confirming the client's electrolyte levels"\
+                ],\
+                correct: ["b. Monitor the client for signs of fluid overload during administration"]\
+            \},\
+            \{\
+                id: 10,\
+                question: "Which nursing action best demonstrates primary cancer prevention?",\
+                options: ["a. Encouraging yearly Pap tests", "b. Promoting mammograms", "c. Teaching testicular self-examination", "d. Providing vaccinations to clients"],\
+                correct: ["d. Providing vaccinations to clients"]\
+            \},\
+            // Checkpoint 3 (Q 11-15)\
+            \{\
+                id: 11,\
+                question: "A client on the oncology unit is receiving a chemotherapy agent, and the nurse is aware that a significant side effect is thrombocytopenia. Which symptom should the nurse assess for in clients at risk for thrombocytopenia?",\
+                options: ["a. Increased bruising", "b. Hot flashes", "c. Loss of oversight", "d. Interrupted sleep pattern"],\
+                correct: ["a. Increased bruising"]\
+            \},\
+            \{\
+                id: 12,\
+                question: "The community health nurse is performing a home visit to an 84-year-old client recovering from hip surgery. The nurse notes that the client seems increasingly confused and has dry mucous membranes. When asked about fluid intake, the client states, \\"I stop drinking water early in the day because it makes me have to get up during the night to go to the bathroom.\\" What would be the nurse's best response?",\
+                options: [\
+                    "a. \\"Limiting your fluids can create imbalances that can result in confusion, so let's try adjusting the timing of your fluids.\\"",\
+                    "b. \\"You must be very confused following surgery, and it is safe not to urinate at night.\\"",\
+                    "c. \\"We need to have your medications adjusted, so you will need to be readmitted to the hospital for a complete workup.\\"",\
+                    "d. \\"It's normal for your memory to fail at this age. It can cause you to get confused, especially when your body is under stress.\\""\
+                ],\
+                correct: ["a. \\"Limiting your fluids can create imbalances that can result in confusion, so let's try adjusting the timing of your fluids.\\""]\
+            \},\
+            \{\
+                id: 13,\
+                question: "Which of the following are causes of hypovolemia? (Select all that apply)",\
+                options: ["a. Profuse diaphoresis", "b. Vomiting", "c. Fever", "d. Renal failure", "e. Hemorrhage"],\
+                correct: ["a. Profuse diaphoresis", "b. Vomiting", "c. Fever", "e. Hemorrhage"]\
+            \},\
+            \{\
+                id: 14,\
+                question: "A nurse is caring for a client newly diagnosed with leukemia who developed mouth sores after completing the initial round of cytotoxic chemotherapy. Which of the following demonstrates an understanding of the client and family education on mucositis? (Select all that apply.)",\
+                options: [\
+                    "A) The client must avoid mouthwash containing alcohol",\
+                    "B) The client should maintain fluid intake to at least 2 liters per day",\
+                    "C) The client should brush their teeth and tongue once daily",\
+                    "D) The client may start oral cryotherapy with ice water or ice chips",\
+                    "E) The client may swish and spit hot fluids as needed"\
+                ],\
+                correct: ["A) The client must avoid mouthwash containing alcohol", "B) The client should maintain fluid intake to at least 2 liters per day", "D) The client may start oral cryotherapy with ice water or ice chips"]\
+            \},\
+            \{\
+                id: 15,\
+                question: "A client asks the nurse how chemotherapy works to destroy cancer cells. Which of the following is the nurse's best response?",\
+                options: [\
+                    "a. \\"The goal of chemotherapy is to damage the DNA and interfere with cell division and cellular regulation in cancer cells.\\"",\
+                    "b. \\"Chemotherapy only targets the tumor itself.\\"",\
+                    "c. \\"It helps your body build immunity to the cancer.\\"",\
+                    "d. \\"It stops all cell growth in your body temporarily.\\""\
+                ],\
+                correct: ["a. \\"The goal of chemotherapy is to damage the DNA and interfere with cell division and cellular regulation in cancer cells.\\""]\
+            \},\
+            // Checkpoint 4 (Q 16-20)\
+            \{\
+                id: 16,\
+                question: "Client has congested heart failure (HF) and renal failure. Which of these statements by the client requires further education of the client to help the client avoid hypovolemic episodes?",\
+                options: [\
+                    "a. \\"I will monitor my weight daily\\"",\
+                    "b. \\"I will go to the emergency room if I have difficulty breathing\\"",\
+                    "c. \\"I will eat ham instead of chicken\\"",\
+                    "d. \\"I would eat foods low in salt\\""\
+                ],\
+                correct: ["c. \\"I will eat ham instead of chicken\\""]\
+            \},\
+            \{\
+                id: 17,\
+                question: "A nurse is caring for a client with suspected lung cancer who is scheduled for surgery where a part of the tumor is removed for biopsy. This is classified as which type of surgical treatment?",\
+                options: ["a. Prophylactic", "b. Diagnostic", "c. Curative", "d. Palliative"],\
+                correct: ["b. Diagnostic"]\
+            \},\
+            \{\
+                id: 18,\
+                question: "A nurse is caring for an 84-year-old client presenting with mental status changes after working in the garden for two hours on an adverse 100-degree day. The nurse notes an elevated heart rate, dry oral mucous membranes, and poor skin turgor. What priority intervention should the nurse implement based on these findings?",\
+                options: [\
+                    "a. Schedule small feedings",\
+                    "b. Obtain a blood sample",\
+                    "c. Encourage oral fluid intake and measure fluid intake",\
+                    "d. Place a brief for documenting episodes of incontinence"\
+                ],\
+                correct: ["c. Encourage oral fluid intake and measure fluid intake"]\
+            \},\
+            \{\
+                id: 19,\
+                question: "A nurse is providing client and family education regarding common problems associated with a cancer diagnosis. Which of the following statements indicates an understanding?",\
+                options: [\
+                    "a. \\"I'm at an increased risk of developing an infection.\\"",\
+                    "b. \\"There are very few problems associated with a cancer diagnosis.\\"",\
+                    "c. \\"Pain is a rare side effect.\\"",\
+                    "d. \\"I will likely experience weight gain.\\""\
+                ],\
+                correct: ["a. \\"I'm at an increased risk of developing an infection.\\""]\
+            \},\
+            \{\
+                id: 20,\
+                question: "A nurse is providing client and family education. Which of the following examples would best demonstrate the family's understanding of primary cancer prevention?",\
+                options: ["a. Yearly genetic screening", "b. Monthly breast self-examinations", "c. Removal of at-risk tissues", "d. Yearly mammogram"],\
+                correct: ["d. Yearly mammogram"]\
+            \},\
+            // Checkpoint 5 (Q 21-25)\
+            \{\
+                id: 21,\
+                question: "A nurse is triaging an 18-year-old female client admitted for nausea, vomiting, and diarrhea for the past three days. Upon assessment, the nurse finds that the client's heart rate is 130 beats/minute, blood pressure is 96/30 mmHg, respiratory rate is 26 breaths/minute, and serum sodium level is 155 mEq/L. Which is the most appropriate fluid replacement for this client?",\
+                options: ["a. 0.9% Sodium Chloride", "b. 0.33% Sodium Chloride", "c. Dextrose 5% in water", "d. 5% Albumin"],\
+                correct: ["a. 0.9% Sodium Chloride"]\
+            \},\
+            \{\
+                id: 22,\
+                question: "A tumor is staged as T4, N2, M0. What does this mean?",\
+                options: [\
+                    "a. A large primary tumor with extension into two lymph nodes and no distant metastasis",\
+                    "b. A small tumor with signs of becoming a solid mass from a previous scan",\
+                    "c. The tumor has metastasized, with two lymph nodes involved and may metastasize within the next week",\
+                    "d. The tumor is small and nodal involvement is minimal with no distant metastasis"\
+                ],\
+                correct: ["a. A large primary tumor with extension into two lymph nodes and no distant metastasis"]\
+            \},\
+            \{\
+                id: 23,\
+                question: "Clients diagnosed with cancer who have exhausted all treatment options with less than six months to live are good candidates for which of the following?",\
+                options: ["a. Palliative care", "b. Hospice care", "c. Outpatient care", "d. Home health"],\
+                correct: ["b. Hospice care"]\
+            \},\
+            \{\
+                id: 24,\
+                question: "The provider wants to administer a hypotonic solution to the client. Which of the following concentrations is a hypotonic solution?",\
+                options: ["a. 3% Sodium Chloride", "b. 0.45% Sodium Chloride", "c. 0.9% Sodium Chloride", "d. 5% Dextrose"],\
+                correct: ["b. 0.45% Sodium Chloride"]\
+            \},\
+            \{\
+                id: 25,\
+                question: "A nurse is assessing a group of clients for hospice services. The nurse should recommend a referral for which of the following clients?",\
+                options: [\
+                    "a. A client who has diabetes mellitus and is having difficulty self-administering insulin due to poor insight",\
+                    "b. A client who has terminal cancer and needs assistance with pain management",\
+                    "c. A client who is recovering from a stroke and needs someone to provide care while his spouse is at work",\
+                    "d. A client who has dementia and needs help with activities of daily living"\
+                ],\
+                correct: ["b. A client who has terminal cancer and needs assistance with pain management"]\
+            \},\
+            // Checkpoint 6 (Q 26-30)\
+            \{\
+                id: 26,\
+                question: "A nurse is assessing the respiratory pattern of an older adult client who is receiving end-of-life care. Which of the following findings would help the nurse identify Cheyne-Stokes respirations?",\
+                options: [\
+                    "a. Breathing patterns that go from deep to very shallow with periods of apnea",\
+                    "b. Rapid and normal breaths alternating with periods of apnea",\
+                    "c. Respirations that are abnormally slow but regular",\
+                    "d. An inability to breathe without dyspnea unless sitting upright"\
+                ],\
+                correct: ["a. Breathing patterns that go from deep to very shallow with periods of apnea"]\
+            \},\
+            \{\
+                id: 27,\
+                question: "A provider orders 1000ml of Lactated Ringer's to infuse over 10 hours. The primary infusion set delivers 15 drops/mL. How many drops per minute should the nurse set?",\
+                options: ["a. 20 drops/min", "b. 25 drops/min", "c. 30 drops/min", "d. 15 drops/min"],\
+                correct: ["b. 25 drops/min"]\
+            \},\
+            \{\
+                id: 28,\
+                question: "A patient receiving chemotherapy is at risk for tumor lysis syndrome. Which laboratory value should the nurse monitor most closely?",\
+                options: ["a. Hemoglobin", "b. Potassium and metabolic emergency", "c. Platelet count", "d. Sodium"],\
+                correct: ["b. Potassium and metabolic emergency"]\
+            \},\
+            \{\
+                id: 29,\
+                question: "A patient is to receive 600 mL of Normal Saline over 4 hours. How many mL per hour should the infusion pump be set to?",\
+                options: ["a. 100 mL/hr", "b. 125 mL/hr", "c. 150 mL/hr", "d. 200 mL/hr"],\
+                correct: ["c. 150 mL/hr"]\
+            \},\
+            \{\
+                id: 30,\
+                question: "The nurse is caring for a patient with lung cancer who presents with facial swelling, distended neck veins, and shortness of breath. What condition does the nurse suspect?",\
+                options: [\
+                    "a. Tumor lysis syndrome",\
+                    "b. Spinal cord compression",\
+                    "c. Syndrome of Inappropriate Antidiuretic Hormone (SIADH)",\
+                    "d. Superior vena cava syndrome"\
+                ],\
+                correct: ["d. Superior vena cava syndrome"]\
+            \},\
+            // Checkpoint 7 (Q 31-35)\
+            \{\
+                id: 31,\
+                question: "A physician prescribes furosemide (Lasix) for a client with hypervolemia. What is the most important nursing action before administering the medication?",\
+                options: ["a. Check blood pressure", "b. Assess the serum potassium level", "c. Weigh the patient", "d. Check for edema"],\
+                correct: ["b. Assess the serum potassium level"]\
+            \},\
+            \{\
+                id: 32,\
+                question: "A patient with advanced kidney injury is receiving a Magnesium sulfate infusion and develops hypotension, bradycardia, and decreased deep tendon reflexes. What is the priority nursing action?",\
+                options: [\
+                    "a. Increase the infusion rate",\
+                    "b. Administer calcium gluconate",\
+                    "c. Stop the Magnesium sulfate infusion immediately",\
+                    "d. Call the provider immediately"\
+                ],\
+                correct: ["c. Stop the Magnesium sulfate infusion immediately"]\
+            \},\
+            \{\
+                id: 33,\
+                question: "A nurse is triaging an 18-year-old female for nausea and vomiting for the past 3 days. Upon assessment, the nurse finds HR 130, BP 96/50, RR 26, and serum sodium 126 mEq/L. What is the appropriate fluid replacement?",\
+                options: ["a. Sodium Chloride 0.9%", "b. 0.33% Sodium Chloride", "c. 10% Dextrose in water", "d. Albumin 5%"],\
+                correct: ["a. Sodium Chloride 0.9%"]\
+            \},\
+            \{\
+                id: 34,\
+                question: "A patient, 1 day post-thyroidectomy, complains of tingling in the lips and fingers and has a positive Trousseau's sign. The nurse should suspect which electrolyte imbalance?",\
+                options: ["a. Hypokalemia", "b. Hyperkalemia", "c. Hypocalcemia", "d. Hypercalcemia"],\
+                correct: ["c. Hypocalcemia"]\
+            \},\
+            \{\
+                id: 35,\
+                question: "A nurse is caring for a patient with hypokalemia who is receiving IV potassium replacement. What actions should the nurse take before administration? Select all that apply.",\
+                options: [\
+                    "a. Continuous heart monitoring",\
+                    "b. Follow policy infusion of potassium",\
+                    "c. Assess blood urea nitrogen and serum creatinine",\
+                    "d. Check IV site for patency",\
+                    "e. Verify urine output is at least 30 mL/hr"\
+                ],\
+                correct: ["a. Continuous heart monitoring", "b. Follow policy infusion of potassium", "c. Assess blood urea nitrogen and serum creatinine"]\
+            \},\
+            // Checkpoint 8 (Q 36-40)\
+            \{\
+                id: 36,\
+                question: "A nurse is assessing a patient with kidney stones. Which electrolyte imbalance should the nurse consider?",\
+                options: ["a. Hyponatremia", "b. Hypokalemia", "c. Hypercalcemia", "d. Hypocalcemia"],\
+                correct: ["c. Hypercalcemia"]\
+            \},\
+            \{\
+                id: 37,\
+                question: "A nurse is caring for a patient who has been immobilized for a long time and has a serum calcium level of 13 mg/dL, nausea, and confusion. Which interventions should the nurse prioritize? Select all that apply.",\
+                options: [\
+                    "a. Administer calcitonin intramuscularly as prescribed",\
+                    "b. Start hydration to lower calcium level",\
+                    "c. Restrict fluid intake",\
+                    "d. Encourage bed rest",\
+                    "e. Administer calcium supplements"\
+                ],\
+                correct: ["a. Administer calcitonin intramuscularly as prescribed", "b. Start hydration to lower calcium level"]\
+            \},\
+            \{\
+                id: 38,\
+                question: "A nurse is assessing a patient with chronic renal failure and notes tall, peaked T waves on the EKG. Which electrolyte imbalance does this finding indicate?",\
+                options: ["a. Hypokalemia", "b. Hyperkalemia", "c. Hypocalcemia", "d. Hypernatremia"],\
+                correct: ["b. Hyperkalemia"]\
+            \},\
+            \{\
+                id: 39,\
+                question: "A 70-year-old patient is admitted after a head trauma and presents with nausea, vomiting, confusion, and muscle cramps. Laboratory results show: Sodium = 118 mEq/L, Potassium = 2.5 mEq/L. Which interventions should the nurse prioritize? Select all that apply.",\
+                options: [\
+                    "a. Provide potassium supplement to correct hypokalemia",\
+                    "b. Monitor vital signs closely",\
+                    "c. Implement fluid restriction for severe hyponatremia",\
+                    "d. Administer 3% sodium chloride IV slowly",\
+                    "e. Encourage increased water intake"\
+                ],\
+                correct: ["a. Provide potassium supplement to correct hypokalemia", "b. Monitor vital signs closely", "c. Implement fluid restriction for severe hyponatremia", "d. Administer 3% sodium chloride IV slowly"]\
+            \},\
+            \{\
+                id: 40,\
+                question: "A patient with a history of hypertension and diabetes is admitted with confusion and hypotension. Laboratory results show a serum sodium level of 122 mEq/L. Which nursing action is most appropriate?",\
+                options: [\
+                    "a. Administer 0.45% sodium chloride",\
+                    "b. Encourage oral water intake",\
+                    "c. Administer 3% sodium chloride via infusion pump",\
+                    "d. Restrict sodium intake"\
+                ],\
+                correct: ["c. Administer 3% sodium chloride via infusion pump"]\
+            \},\
+            // Checkpoint 9 (Q 41-45)\
+            \{\
+                id: 41,\
+                question: "A nurse is assessing a client with suspected hypervolemia. Which of the following assessment findings would the nurse prioritize for immediate intervention?",\
+                options: [\
+                    "a. Bounding peripheral pulses",\
+                    "b. Weight gain of 2 kg over 3 days",\
+                    "c. Shortness of breath and crackles in the lungs",\
+                    "d. Jugular vein distention when sitting upright"\
+                ],\
+                correct: ["c. Shortness of breath and crackles in the lungs"]\
+            \},\
+            \{\
+                id: 42,\
+                question: "A patient with metastatic prostate cancer reports severe back pain, numbness in the legs, and difficulty controlling bladder function. On assessment, the nurse notes weakness in the lower extremities. Which oncologic emergency should the nurse suspect?",\
+                options: [\
+                    "a. Tumor lysis syndrome",\
+                    "b. Superior vena cava syndrome",\
+                    "c. Spinal cord compression",\
+                    "d. Syndrome of inappropriate antidiuretic hormone (SIADH)"\
+                ],\
+                correct: ["c. Spinal cord compression"]\
+            \},\
+            \{\
+                id: 43,\
+                question: "A client with cancer is at risk for developing tumor lysis syndrome. Which nursing intervention should the nurse prioritize?",\
+                options: [\
+                    "a. Restrict fluid intake",\
+                    "b. Encourage aggressive hydration",\
+                    "c. Limit potassium intake in diet only",\
+                    "d. Administer diuretics before chemotherapy"\
+                ],\
+                correct: ["b. Encourage aggressive hydration"]\
+            \},\
+            \{\
+                id: 44,\
+                question: "A patient undergoing treatment for a metastatic brain tumor is at risk for developing Syndrome of Inappropriate Antidiuretic Hormone (SIADH). Which laboratory result would be most indicative of this condition?",\
+                options: ["a. Sodium 145 mEq/L", "b. Sodium 138 mEq/L", "c. Sodium 130 mEq/L", "d. Sodium 110 mEq/L"],\
+                correct: ["d. Sodium 110 mEq/L"]\
+            \},\
+            \{\
+                id: 45,\
+                question: "The nurse is teaching a patient with chronic heart failure about managing hypervolemia at home. Which statement by the patient indicates a need for further teaching?",\
+                options: [\
+                    "a. \\"I will weigh myself every morning before breakfast.\\"",\
+                    "b. \\"I'll take my prescribed diuretics as directed by my doctor.\\"",\
+                    "c. \\"I'll limit foods high in sodium like canned soup.\\"",\
+                    "d. \\"It's okay to drink as much water as I want because it's healthy.\\""\
+                ],\
+                correct: ["d. \\"It's okay to drink as much water as I want because it's healthy.\\""]\
+            \},\
+            // Checkpoint 10 (Q 46-50)\
+            \{\
+                id: 46,\
+                question: "Which of the following conditions is most likely to cause fluid volume excess?",\
+                options: ["a. Diabetes insipidus", "b. SIADH", "c. Severe vomiting", "d. Gastroenteritis"],\
+                correct: ["b. SIADH"]\
+            \},\
+            \{\
+                id: 47,\
+                question: "Which laboratory finding is most consistent with fluid volume excess (hypervolemia)?",\
+                options: ["a. Elevated serum sodium", "b. Increased hematocrit", "c. Decreased blood urea nitrogen (BUN)", "d. Increased urine specific gravity"],\
+                correct: ["a. Elevated serum sodium"]\
+            \},\
+            \{\
+                id: 48,\
+                question: "Based on the patient's weight and assessment data from 10/16 to 10/23, on which date should the nurse manager have been notified of the patient's change in condition?",\
+                options: ["a. 10/17", "b. 10/18", "c. 10/19", "d. 10/20"],\
+                correct: ["c. 10/19"]\
+            \},\
+            \{\
+                id: 49,\
+                question: "A 54-year-old patient reports fatigue and leg pain. History includes hypertension, type 2 diabetes, and smoking. Based on the intake/output record (not shown, implied), which findings and nursing actions are most appropriate? (Select all that apply.)",\
+                options: [\
+                    "a. Fluid volume excess",\
+                    "b. Monitor lung sounds and oxygen saturation",\
+                    "c. Administer oxygen",\
+                    "d. Notify the provider"\
+                ],\
+                correct: ["a. Fluid volume excess", "b. Monitor lung sounds and oxygen saturation", "c. Administer oxygen", "d. Notify the provider"]\
+            \},\
+            \{\
+                id: 50,\
+                question: "A 35-year-old female is brought to the clinic. She appears drowsy, reports constipation, weakness, and poor skin turgor. Her history includes breast cancer. She is afebrile (99.2\'b0F), has anorexia, and is disoriented. The nurse notes decreased urine output. Which condition and nursing actions are most appropriate? (Select all that apply.)",\
+                options: [\
+                    "a. Dehydration",\
+                    "b. Monitor blood pressure",\
+                    "c. Monitor skin turgor",\
+                    "d. Encourage oral or IV fluid intake"\
+                ],\
+                correct: ["a. Dehydration", "b. Monitor blood pressure", "c. Monitor skin turgor", "d. Encourage oral or IV fluid intake"]\
+            \}\
+        ];\
+\
+\
+        // --- UI Element References ---\
+        const screens = \{\
+            loading: document.getElementById('loading-screen'),\
+            join: document.getElementById('join-screen'),\
+            lobby: document.getElementById('lobby-screen'),\
+            game: document.getElementById('game-screen'),\
+            gameOver: document.getElementById('game-over-screen')\
+        \};\
+        const nameInput = document.getElementById('name-input');\
+        const createGameBtn = document.getElementById('create-game-btn');\
+        const joinGameBtn = document.getElementById('join-game-btn');\
+        const gameCodeInput = document.getElementById('game-code-input'); // This is now a simple text input\
+        const lobbyGameCode = document.getElementById('lobby-game-code'); // This is now a simple text display\
+        const lobbyCopyBtn = document.getElementById('lobby-copy-btn');\
+        const lobbyPlayersList = document.getElementById('lobby-players-list');\
+        const startGameBtn = document.getElementById('start-game-btn');\
+        const lobbyWaitText = document.getElementById('lobby-wait-text');\
+        const questionContainer = document.getElementById('question-container');\
+        const optionsContainer = document.getElementById('options-container');\
+        const submitAnswerBtn = document.getElementById('submit-answer-btn');\
+        const scoreboardContainer = document.getElementById('scoreboard-container');\
+        const powerupsContainer = document.getElementById('powerups-container');\
+        const modal = document.getElementById('modal');\
+        const modalTitle = document.getElementById('modal-title');\
+        const modalBody = document.getElementById('modal-body');\
+        const modalCloseBtn = document.getElementById('modal-close-btn');\
+        const winnerText = document.getElementById('winner-text');\
+        const playAgainBtn = document.getElementById('play-again-btn');\
+        const toast = document.getElementById('toast');\
+\
+        // --- Helper Functions ---\
+        \
+        function showScreen(screenId) \{\
+            Object.values(screens).forEach(screen => \{\
+                if (screen) screen.classList.add('hidden');\
+            \});\
+            if (screens[screenId]) screens[screenId].classList.remove('hidden');\
+        \}\
+\
+        function showToast(message, isError = false) \{\
+            toast.textContent = message;\
+            toast.classList.remove('hidden', 'opacity-0', 'bg-red-500', 'bg-green-500');\
+            toast.classList.add(isError ? 'bg-red-600' : 'bg-green-600');\
+            \
+            setTimeout(() => \{\
+                toast.classList.add('opacity-0');\
+                setTimeout(() => toast.classList.add('hidden'), 500);\
+            \}, 2500);\
+        \}\
+\
+        function showModal(title, bodyHtml, onClose = null) \{\
+            modalTitle.textContent = title;\
+            modalBody.innerHTML = bodyHtml;\
+            modal.classList.remove('hidden');\
+\
+            const newCloseBtn = modalCloseBtn.cloneNode(true);\
+            modalCloseBtn.parentNode.replaceChild(newCloseBtn, modalCloseBtn);\
+            \
+            newCloseBtn.addEventListener('click', () => \{\
+                modal.classList.add('hidden');\
+                if (onClose) onClose();\
+            \}, \{ once: true \});\
+        \}\
+\
+        function generateGameId() \{\
+            return Math.random().toString(36).substring(2, 7).toUpperCase();\
+        \}\
+\
+        function getGamePath(gameId) \{\
+            // Everyone is on the same app, so this path is consistent\
+            return `artifacts/$\{APP_ID\}/public/data/quizGames/$\{gameId\}`;\
+        \}\
+\
+        // --- Firebase & Game Logic ---\
+\
+        async function initializeFirebase() \{\
+            try \{\
+                // Check if config is just placeholders\
+                if (firebaseConfig.apiKey.startsWith("YOUR_")) \{\
+                    showScreen('loading');\
+                    document.getElementById('loading-text').innerHTML = 'ERROR: Firebase config is not set.<br>Please follow the `README.md` file to set up the game.';\
+                    return; // Stop initialization\
+                \}\
+\
+                app = initializeApp(firebaseConfig);\
+                db = getFirestore(app);\
+                auth = getAuth(app);\
+\
+                return new Promise((resolve, reject) => \{\
+                    const unsubscribe = onAuthStateChanged(auth, (user) => \{\
+                        if (user) \{\
+                            console.log('User is signed in:', user.uid);\
+                            userId = user.uid;\
+                            unsubscribe();\
+                            resolve();\
+                        \} else \{\
+                            console.log('User is signed out, signing in anonymously...');\
+                            signInAnonymously(auth).catch(reject);\
+                        \}\
+                    \}, (error) => \{\
+                        console.error('Auth state error:', error);\
+                        unsubscribe();\
+                        reject(error);\
+                    \});\
+                \});\
+\
+            \} catch (error) \{\
+                console.error('Firebase initialization error:', error);\
+                showToast('Failed to initialize. Please refresh.', true);\
+                throw error; \
+            \}\
+        \}\
+\
+\
+        async function createGame() \{\
+            localPlayerName = nameInput.value.trim();\
+            if (!localPlayerName) \{\
+                showToast('Please enter a name!', true);\
+                return;\
+            \}\
+            \
+            showScreen('loading');\
+\
+            try \{\
+                currentGameId = generateGameId();\
+                const gameRef = doc(db, getGamePath(currentGameId));\
+\
+                const newPlayer = \{\
+                    [userId]: \{\
+                        name: localPlayerName,\
+                        score: 0,\
+                        currentQuestionIndex: 0,\
+                        shieldActive: false,\
+                        powerups: []\
+                    \}\
+                \};\
+\
+                const newGameData = \{\
+                    hostId: userId,\
+                    gameState: 'lobby',\
+                    players: newPlayer,\
+                    winner: null,\
+                    gameEvents: []\
+                \};\
+            \
+                await setDoc(gameRef, newGameData);\
+                console.log('Game created with ID:', currentGameId);\
+                \
+                lobbyGameCode.textContent = currentGameId; // Show simple code\
+                joinGameLobby(currentGameId);\
+\
+            \} catch (error) \{\
+                console.error('Error creating game:', error);\
+                showToast('Error creating game. Please try again.', true);\
+                showScreen('join');\
+            \}\
+        \}\
+\
+        async function joinGame() \{\
+            localPlayerName = nameInput.value.trim();\
+            if (!localPlayerName) \{\
+                showToast('Please enter a name!', true);\
+                return;\
+            \}\
+\
+            const gameId = gameCodeInput.value.trim().toUpperCase();\
+            if (!gameId) \{\
+                showToast('Please enter a 5-letter game code!', true);\
+                return;\
+            \}\
+\
+            showScreen('loading');\
+            currentGameId = gameId;\
+\
+            try \{\
+                const gameRef = doc(db, getGamePath(gameId));\
+                const gameSnap = await getDoc(gameRef);\
+\
+                if (!gameSnap.exists()) \{\
+                    showToast('Game not found! Check the code.', true);\
+                    showScreen('join');\
+                    return;\
+                \}\
+                \
+                const gameData = gameSnap.data();\
+                if (gameData.gameState !== 'lobby') \{\
+                    showToast('Game has already started!', true);\
+                    showScreen('join');\
+                    return;\
+                \}\
+\
+                // Add new player to the game\
+                const newPlayer = \{\
+                    name: localPlayerName,\
+                    score: 0,\
+                    currentQuestionIndex: 0,\
+                    shieldActive: false,\
+                    powerups: []\
+                \};\
+\
+                await updateDoc(gameRef, \{\
+                    [`players.$\{userId\}`]: newPlayer\
+                \});\
+\
+                console.log('Joined game:', gameId);\
+                joinGameLobby(gameId);\
+\
+            \} catch (error) \{\
+                console.error('Error joining game:', error);\
+                showToast('Error joining game. Please check the code and try again.', true);\
+                showScreen('join');\
+            \}\
+        \}\
+\
+        function joinGameLobby(gameId) \{\
+            const gameRef = doc(db, getGamePath(gameId));\
+\
+            if (gameUnsubscribe) \{\
+                gameUnsubscribe();\
+            \}\
+\
+            gameUnsubscribe = onSnapshot(gameRef, (doc) => \{\
+                if (!doc.exists()) \{\
+                    showToast('The game was disconnected.', true);\
+                    resetGame();\
+                    return;\
+                \}\
+                const gameData = doc.data();\
+                handleGameUpdate(gameData);\
+            \}, (error) => \{\
+                console.error('Error in game snapshot:', error);\
+                showToast('Connection to game lost. Please refresh.', true);\
+                resetGame();\
+            \});\
+        \}\
+\
+        function handleGameUpdate(gameData) \{\
+            const \{ gameState, players, hostId, winner, gameEvents \} = gameData;\
+\
+            if (gameState === 'lobby') \{\
+                showScreen('lobby');\
+                lobbyGameCode.textContent = currentGameId; \
+                \
+                lobbyPlayersList.innerHTML = Object.values(players)\
+                    .map(p => `<li class="text-xl text-yellow-200">$\{p.name\}</li>`)\
+                    .join('');\
+\
+                if (hostId === userId) \{\
+                    startGameBtn.classList.remove('hidden');\
+                    lobbyWaitText.classList.add('hidden');\
+                \} else \{\
+                    startGameBtn.classList.add('hidden');\
+                    lobbyWaitText.classList.remove('hidden');\
+                \}\
+            \} else if (gameState === 'playing') \{\
+                showScreen('game');\
+                \
+                const myPlayer = players[userId];\
+                if (!myPlayer) \{\
+                    console.warn("Player data not found, returning to join screen.");\
+                    showToast("Host reset the game. Please join again.", true);\
+                    resetGame();\
+                    return;\
+                \}\
+\
+                const lastEvent = gameEvents ? gameEvents[gameEvents.length - 1] : null;\
+                if (lastEvent && lastEvent.timestamp > (window.lastEventTimestamp || 0)) \{\
+                    showToast(lastEvent.message, lastEvent.isError);\
+                    window.lastEventTimestamp = lastEvent.timestamp;\
+                \}\
+\
+                renderQuestion(myPlayer.currentQuestionIndex);\
+                renderScoreboard(players);\
+                renderPowerups(myPlayer.powerups, players);\
+\
+            \} else if (gameState === 'finished') \{\
+                showScreen('gameOver');\
+                const winnerName = players[winner]?.name || 'Someone';\
+                winnerText.textContent = `$\{winnerName\} has won the game!`;\
+                \
+                if (hostId === userId) \{\
+                    playAgainBtn.classList.remove('hidden');\
+                \} else \{\
+                    playAgainBtn.classList.add('hidden');\
+                \}\
+            \}\
+        \}\
+        \
+        function renderQuestion(questionIndex) \{\
+            if (questionIndex >= allQuestions.length) \{\
+                questionContainer.innerHTML = `<h2 class="text-2xl font-bold text-white">Congratulations!</h2><p class="text-xl text-yellow-200 mt-4">You've answered all the questions! Waiting for other players to finish...</p>`;\
+                optionsContainer.innerHTML = '';\
+                submitAnswerBtn.classList.add('hidden');\
+                return;\
+            \}\
+            \
+            submitAnswerBtn.classList.remove('hidden');\
+            const question = allQuestions[questionIndex];\
+            const checkpoint = Math.floor(questionIndex / 5) * 5 + 1;\
+\
+            questionContainer.innerHTML = `\
+                <div class="text-lg text-yellow-200 mb-2">Checkpoint: Questions $\{checkpoint\}-$\{checkpoint + 4\}</div>\
+                <h2 class="text-2xl font-bold text-white mb-4">Question $\{questionIndex + 1\}/$\{allQuestions.length\}</h2>\
+                <p class="text-xl text-white">$\{question.question\}</p>\
+            `;\
+\
+            const isSelectAll = question.correct.length > 1;\
+            optionsContainer.innerHTML = question.options.map((option, index) => `\
+                <label for="option-$\{index\}" class="block w-full text-left p-4 rounded-lg bg-green-800 bg-opacity-70 border-2 border-green-600 text-white text-lg hover:bg-green-700 transition duration-200 cursor-pointer has-[:checked]:bg-yellow-600 has-[:checked]:border-yellow-400">\
+                    <input type="$\{isSelectAll ? 'checkbox' : 'radio'\}" name="answer" id="option-$\{index\}" value="$\{option\}" class="mr-3 accent-yellow-400">\
+                    $\{option\}\
+                </label>\
+            `).join('');\
+        \}\
+\
+        function renderScoreboard(players) \{\
+            const sortedPlayers = Object.entries(players).sort(([, a], [, b]) => \{\
+                if (b.currentQuestionIndex !== a.currentQuestionIndex) \{\
+                    return b.currentQuestionIndex - a.currentQuestionIndex;\
+                \}\
+                return b.score - a.score;\
+            \});\
+\
+            scoreboardContainer.innerHTML = `\
+                <h3 class="text-2xl font-bold text-yellow-200 mb-4">Scoreboard</h3>\
+                <ul class="space-y-2">\
+                    $\{sortedPlayers.map(([id, player]) => `\
+                        <li class="flex justify-between items-center p-3 rounded-lg $\{id === userId ? 'bg-green-600' : 'bg-green-800'\} bg-opacity-80 shadow-md">\
+                            <span class="text-xl font-semibold text-white truncate pr-2">\
+                                $\{player.name\} $\{player.shieldActive ? '\uc0\u55357 \u57057 \u65039 ' : ''\}\
+                            </span>\
+                            <span class="text-lg font-bold text-yellow-300 text-right whitespace-nowrap">\
+                                Q: $\{Math.min(player.currentQuestionIndex + 1, allQuestions.length)\} | $\{player.score\} pts\
+                            </span>\
+                        </li>\
+                    `).join('')\}\
+                </ul>\
+            `;\
+        \}\
+        \
+        function renderPowerups(powerups, players) \{\
+            if (!powerups || powerups.length === 0) \{\
+                powerupsContainer.innerHTML = '';\
+                return;\
+            \}\
+\
+            powerupsContainer.innerHTML = `\
+                <h3 class="text-2xl font-bold text-yellow-200 mb-4">My Power-ups</h3>\
+                <div class="flex flex-wrap gap-4">\
+                    $\{powerups.map((p, index) => \{\
+                        let text = '';\
+                        let action = '';\
+                        switch (p.type) \{\
+                            case 'strike':\
+                                text = 'Strike \uc0\u9889 ';\
+                                action = `data-action="strike"`;\
+                                break;\
+                            case 'rewind':\
+                                text = 'Rewind \uc0\u9194 ';\
+                                action = `data-action="rewind"`;\
+                                break;\
+                            case 'shield':\
+                                text = 'Shield \uc0\u55357 \u57057 \u65039 ';\
+                                action = `data-action="shield"`;\
+                                break;\
+                        \}\
+                        return `<button $\{action\} data-index="$\{index\}" class="powerup-btn text-lg font-bold py-3 px-5 rounded-lg shadow-lg bg-yellow-500 text-green-900 hover:bg-yellow-400 transition transform hover:scale-105">$\{text\}</button>`;\
+                    \}).join('')\}\
+                </div>\
+            `;\
+            \
+            document.querySelectorAll('.powerup-btn').forEach(btn => \{\
+                btn.addEventListener('click', () => \{\
+                    const action = btn.dataset.action;\
+                    const index = parseInt(btn.dataset.index, 10);\
+                    handleUsePowerup(action, index, players);\
+                \});\
+            \});\
+        \}\
+        \
+        async function handleStartGame() \{\
+            const gameRef = doc(db, getGamePath(currentGameId));\
+            try \{\
+                await updateDoc(gameRef, \{ gameState: 'playing' \});\
+            \} catch (error) \{\
+                console.error('Error starting game:', error);\
+                showToast('Could not start game.', true);\
+            \}\
+        \}\
+\
+        async function handlePlayAgain() \{\
+            const gameRef = doc(db, getGamePath(currentGameId));\
+            \
+            try \{\
+                const gameSnap = await getDoc(gameRef);\
+                if (!gameSnap.exists()) return;\
+\
+                const gameData = gameSnap.data();\
+                const newPlayers = \{\};\
+                for (const id in gameData.players) \{\
+                    newPlayers[id] = \{\
+                        ...gameData.players[id],\
+                        score: 0,\
+                        currentQuestionIndex: 0,\
+                        shieldActive: false,\
+                        powerups: []\
+                    \};\
+                \}\
+\
+                await updateDoc(gameRef, \{\
+                    gameState: 'lobby',\
+                    winner: null,\
+                    players: newPlayers,\
+                    gameEvents: []\
+                \});\
+\
+            \} catch (error) \{\
+                console.error('Error resetting game:', error);\
+                showToast('Could not restart game.', true);\
+            \}\
+        \}\
+\
+        async function handleSubmitAnswer() \{\
+            const gameRef = doc(db, getGamePath(currentGameId));\
+            \
+            try \{\
+                await runTransaction(db, async (transaction) => \{\
+                    const gameSnap = await transaction.get(gameRef);\
+                    if (!gameSnap.exists()) throw "Game not found";\
+\
+                    const players = gameSnap.data().players;\
+                    const player = players[userId];\
+                    \
+                    if (!player) return;\
+\
+                    const questionIndex = player.currentQuestionIndex;\
+                    \
+                    if (questionIndex >= allQuestions.length) return; \
+\
+                    const question = allQuestions[questionIndex];\
+                    const isSelectAll = question.correct.length > 1;\
+\
+                    let selectedOptions = [];\
+                    if (isSelectAll) \{\
+                        document.querySelectorAll('input[name="answer"]:checked').forEach(input => \{\
+                            selectedOptions.push(input.value);\
+                        \});\
+                    \} else \{\
+                        const checked = document.querySelector('input[name="answer"]:checked');\
+                        if (checked) \{\
+                            selectedOptions.push(checked.value);\
+                        \}\
+                    \}\
+                    \
+                    if (selectedOptions.length === 0) \{\
+                        showToast('Please select an answer!', true);\
+                        return; \
+                    \}\
+\
+                    const isCorrect = selectedOptions.length === question.correct.length &&\
+                                    selectedOptions.every(option => question.correct.includes(option));\
+                                    \
+                    let newQuestionIndex = player.currentQuestionIndex;\
+                    let newScore = player.score;\
+                    let newPowerups = [...player.powerups];\
+                    let message = '';\
+                    \
+                    if (isCorrect) \{\
+                        newQuestionIndex++;\
+                        newScore++;\
+                        message = `Correct! +1 point.`;\
+                        \
+                        if (Math.random() < 0.25) \{\
+                            const allPowerups = ['strike', 'rewind', 'shield'];\
+                            const randomPowerup = allPowerups[Math.floor(Math.random() * allPowerups.length)];\
+                            newPowerups.push(\{ type: randomPowerup \});\
+                            message += ` You found a $\{randomPowerup\} power-up!`;\
+                        \}\
+                        showToast(message, false);\
+                        \
+                    \} else \{\
+                        const checkpointStart = Math.floor(questionIndex / 5) * 5;\
+                        newQuestionIndex = checkpointStart;\
+                        message = `Incorrect. Back to Question $\{checkpointStart + 1\}!`;\
+                        showToast(message, true);\
+                    \}\
+\
+                    transaction.update(gameRef, \{\
+                        [`players.$\{userId\}.currentQuestionIndex`]: newQuestionIndex,\
+                        [`players.$\{userId\}.score`]: newScore,\
+                        [`players.$\{userId\}.powerups`]: newPowerups\
+                    \});\
+\
+                    // Check for win condition (only update if no winner yet)\
+                    const gameData = gameSnap.data();\
+                    if (newQuestionIndex >= allQuestions.length && !gameData.winner) \{\
+                        transaction.update(gameRef, \{\
+                            gameState: 'finished',\
+                            winner: userId\
+                        \});\
+                    \}\
+                \});\
+            \} catch (error) \{\
+                console.error('Error submitting answer:', error);\
+                showToast('Error saving answer. Please try again.', true);\
+            \}\
+        \}\
+        \
+        function handleUsePowerup(action, index, players) \{\
+            const targets = Object.entries(players).filter(([id, _]) => id !== userId);\
+\
+            if (action === 'shield') \{\
+                executePowerup(action, userId, index);\
+                return;\
+            \}\
+\
+            if (targets.length === 0) \{\
+                showToast('No other players to target!', true);\
+                return;\
+            \}\
+            \
+            let bodyHtml = '<p class="text-lg mb-4">Who do you want to target?</p><div class="space-y-2">';\
+            bodyHtml += targets.map(([id, player]) => `\
+                <button data-target-id="$\{id\}" class="target-btn w-full p-3 bg-red-600 text-white rounded-lg hover:bg-red-700">$\{player.name\}</button>\
+            `).join('');\
+            bodyHtml += '</div>';\
+            \
+            showModal(`Use $\{action === 'strike' ? 'Strike \uc0\u9889 ' : 'Rewind \u9194 '\}`, bodyHtml);\
+            \
+            document.querySelectorAll('.target-btn').forEach(btn => \{\
+                btn.addEventListener('click', () => \{\
+                    const targetId = btn.dataset.targetId;\
+                    executePowerup(action, targetId, index);\
+                    modal.classList.add('hidden');\
+                \});\
+            \});\
+        \}\
+        \
+        async function executePowerup(action, targetId, powerupIndex) \{\
+            const gameRef = doc(db, getGamePath(currentGameId));\
+            \
+            try \{\
+                await runTransaction(db, async (transaction) => \{\
+                    const gameSnap = await transaction.get(gameRef);\
+                    if (!gameSnap.exists()) throw "Game not found";\
+                    \
+                    const gameData = gameSnap.data();\
+                    const players = \{ ...gameData.players \}; // Make a copy\
+                    const attacker = players[userId];\
+                    const target = players[targetId];\
+\
+                    if (!attacker || !target) throw "Player not found";\
+\
+                    const newPowerups = [...attacker.powerups];\
+                    const usedPowerup = newPowerups.splice(powerupIndex, 1)[0];\
+                    if (!usedPowerup || usedPowerup.type !== action) \{\
+                        console.warn("Power-up mismatch or already used");\
+                        return;\
+                    \}\
+                    \
+                    let eventMessage = '';\
+\
+                    if (action === 'shield') \{\
+                        players[userId].shieldActive = true;\
+                        eventMessage = `$\{attacker.name\} activated a Shield! \uc0\u55357 \u57057 \u65039 `;\
+                    \} else \{\
+                        if (target.shieldActive) \{\
+                            players[targetId].shieldActive = false;\
+                            eventMessage = `$\{attacker.name\} tried to $\{action\} $\{target.name\}, but it was blocked by a Shield! \uc0\u55357 \u57057 \u65039 `;\
+                        \} else \{\
+                            if (action === 'strike') \{\
+                                players[targetId].score = Math.max(0, target.score - 5);\
+                                eventMessage = `$\{attacker.name\} used Strike \uc0\u9889  on $\{target.name\}, who lost 5 points!`;\
+                            \} else if (action === 'rewind') \{\
+                                const targetIndex = target.currentQuestionIndex;\
+                                const checkpointStart = Math.floor(targetIndex / 5) * 5;\
+                                players[targetId].currentQuestionIndex = checkpointStart;\
+                                eventMessage = `$\{attacker.name\} used Rewind \uc0\u9194  on $\{target.name\}, sending them back to their checkpoint!`;\
+                            \}\
+                        \}\
+                    \}\
+                    \
+                    players[userId].powerups = newPowerups;\
+                    \
+                    transaction.update(gameRef, \{ \
+                        players: players,\
+                        gameEvents: arrayUnion(\{\
+                            message: eventMessage,\
+                            isError: false,\
+                            timestamp: Date.now()\
+                        \})\
+                    \});\
+                \});\
+                \
+            \} catch (error) \{\
+                console.error("Error using power-up:", error);\
+                showToast(error.message || 'Failed to use power-up.', true);\
+            \}\
+        \}\
+        \
+        function resetGame() \{\
+            if (gameUnsubscribe) \{\
+                gameUnsubscribe();\
+                gameUnsubscribe = null;\
+            \}\
+            currentGameId = null;\
+            localPlayerName = '';\
+            showScreen('join');\
+            gameCodeInput.value = '';\
+        \}\
+\
+        // --- Event Listeners ---\
+        window.addEventListener('load', () => \{\
+            initializeFirebase()\
+                .then(() => \{\
+                    showScreen('join');\
+                \})\
+                .catch((err) => \{\
+                    console.error("Initialization failed", err);\
+                    // Error is already shown by initializeFirebase\
+                \});\
+            \
+            createGameBtn.addEventListener('click', createGame);\
+            joinGameBtn.addEventListener('click', joinGame);\
+            startGameBtn.addEventListener('click', handleStartGame);\
+            submitAnswerBtn.addEventListener('click', handleSubmitAnswer);\
+            playAgainBtn.addEventListener('click', handlePlayAgain);\
+            \
+            lobbyCopyBtn.addEventListener('click', () => \{\
+                const code = lobbyGameCode.textContent;\
+                if (!code) return;\
+                \
+                try \{\
+                    navigator.clipboard.writeText(code).then(() => \{\
+                        showToast('Copied to clipboard!');\
+                    \}).catch(err => \{\
+                        console.warn("Clipboard API failed, using fallback. Error:", err);\
+                        // Fallback for insecure contexts or old browsers\
+                        const textArea = document.createElement("textarea");\
+                        textArea.value = code;\
+                        document.body.appendChild(textArea);\
+                        textArea.focus();\
+                        textArea.select();\
+                        try \{\
+                            document.execCommand('copy');\
+                            showToast('Copied to clipboard!');\
+                        \} catch (err) \{\
+                            showToast('Failed to copy. Please copy manually.', true);\
+                        \}\
+                        document.body.removeChild(textArea);\
+                    \});\
+                \} catch (err) \{\
+                    console.error('Failed to copy text: ', err);\
+                    showToast('Failed to copy. Please copy manually.', true);\
+                \}\
+            \});\
+        \});\
+\
+    </script>\
+    <!-- Custom Styles for Forest Theme -->\
+    <style>\
+        body \{\
+            font-family: 'Inter', sans-serif;\
+            background-color: #1a2a1a; \
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80"><g fill="%232a4a2a" fill-opacity="0.4"><path d="M40 0L50 10L40 20L30 10z M0 40L10 50L20 40L10 30z M40 40L50 50L40 60L30 50z M20 20L30 30L20 40L10 30z M60 20L70 30L60 40L50 30z M80 40L70 50L60 40L70 30z M40 80L50 70L40 60L30 70z"></path></g></svg>');\
+        \}\
+        \
+        ::-webkit-scrollbar \{ width: 8px; \}\
+        ::-webkit-scrollbar-track \{ background: #2a4a2a; \}\
+        ::-webkit-scrollbar-thumb \{ background: #86a386; border-radius: 4px; \}\
+        ::-webkit-scrollbar-thumb:hover \{ background: #a2c0a2; \}\
+\
+        .card \{\
+            background: rgba(16, 48, 16, 0.6);\
+            backdrop-filter: blur(10px);\
+            border: 1px solid rgba(134, 163, 134, 0.3);\
+            border-radius: 16px;\
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);\
+        \}\
+        \
+        .btn-primary \{\
+            @apply bg-yellow-500 text-green-900 font-bold py-3 px-6 rounded-lg shadow-lg transform transition duration-200 hover:bg-yellow-400 hover:scale-105 disabled:bg-gray-400 disabled:cursor-not-allowed;\
+        \}\
+        \
+        .btn-secondary \{\
+            @apply bg-green-700 text-yellow-200 font-bold py-3 px-6 rounded-lg shadow-lg transform transition duration-200 hover:bg-green-600 hover:scale-105 disabled:bg-gray-400;\
+        \}\
+        \
+        .input-primary \{\
+            @apply w-full p-3 bg-green-900 bg-opacity-70 border-2 border-green-600 text-white rounded-lg placeholder-gray-400 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500;\
+        \}\
+    </style>\
+</head>\
+<body class="bg-gray-900 text-gray-100 min-h-screen flex items-center justify-center p-4">\
+\
+    <!-- Main Container -->\
+    <div class="w-full max-w-4xl mx-auto">\
+\
+        <!-- Loading Screen -->\
+        <div id="loading-screen" class="text-center">\
+            <h1 id="loading-text" class="text-3xl font-bold text-yellow-300 animate-pulse">Loading Forest Quiz...</h1>\
+        </div>\
+\
+        <!-- Join Screen -->\
+        <div id="join-screen" class="hidden">\
+            <div class="card p-8 md:p-12">\
+                <h1 class="text-4xl md:text-5xl font-extrabold text-center text-yellow-300 mb-8">Forest Quiz Showdown</h1>\
+                <div class="space-y-6">\
+                    <div>\
+                        <label for="name-input" class="block text-lg font-medium text-yellow-200 mb-2">Enter Your Name:</label>\
+                        <input type="text" id="name-input" class="input-primary text-lg" placeholder="Ranger Rick">\
+                    </div>\
+                    \
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">\
+                        <div class="space-y-4">\
+                            <h2 class="text-2xl font-bold text-white">Create a New Game</h2>\
+                            <button id="create-game-btn" class="btn-primary w-full text-lg">Create Game</button>\
+                        </div>\
+                        \
+                        <div class="space-y-4">\
+                            <h2 class="text-2xl font-bold text-white">Or Join a Game</h2>\
+                            <label for="game-code-input" class="block text-lg font-medium text-yellow-200 mb-2">Enter 5-Letter Game Code:</label>\
+                            <input type="text" id="game-code-input" class="input-primary text-lg tracking-widest" placeholder="X3HJZ" maxlength="5">\
+                            <button id="join-game-btn" class="btn-secondary w-full text-lg">Join Game</button>\
+                        </div>\
+                    </div>\
+                </div>\
+            </div>\
+        </div>\
+\
+        <!-- Lobby Screen -->\
+        <div id="lobby-screen" class="hidden">\
+            <div class="card p-8 md:p-12 text-center">\
+                <h1 class="text-3xl font-bold text-white mb-4">Game Lobby</h1>\
+                <p class="text-xl text-yellow-200 mb-4">Send this code to your friends:</p>\
+                <div class="relative mb-4 bg-green-900 border-2 border-green-600 rounded-lg py-4 px-2">\
+                    <span id="lobby-game-code" class="text-5xl font-extrabold text-white tracking-widest">...</span>\
+                    <button id="lobby-copy-btn" class="btn-secondary absolute top-2 right-2 py-1 px-3 text-sm">Copy</button>\
+                </div>\
+                \
+                <h3 class="text-2xl font-bold text-white mb-4">Players in Lobby:</h3>\
+                <ul id="lobby-players-list" class="space-y-2 mb-8 min-h-[100px]">\
+                    <!-- Player names will be injected here -->\
+                </ul>\
+                \
+                <button id="start-game-btn" class="btn-primary w-full max-w-sm mx-auto text-xl hidden">Start Game</button>\
+                <p id="lobby-wait-text" class="text-yellow-200 mt-4 text-lg hidden">Waiting for the host to start the game...</p>\
+            </div>\
+        </div>\
+\
+        <!-- Game Screen -->\
+        <div id="game-screen" class="hidden">\
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">\
+                <!-- Main Game Panel -->\
+                <div class="lg:col-span-2 card p-6 md:p-8">\
+                    <div id="question-container" class="mb-6">\
+                        <!-- Question text injected here -->\
+                    </div>\
+                    \
+                    <div id="options-container" class="space-y-4 mb-6">\
+                        <!-- Options injected here -->\
+                    </div>\
+                    \
+                    <button id="submit-answer-btn" class="btn-primary w-full text-xl">Submit Answer</button>\
+                </div>\
+                \
+                <!-- Sidebar -->\
+                <div class="space-y-6">\
+                    <div id="scoreboard-container" class="card p-6">\
+                        <!-- Scoreboard injected here -->\
+                    </div>\
+                    \
+                    <div id="powerups-container" class="card p-6">\
+                        <!-- Powerups injected here -->\
+                    </div>\
+                </div>\
+            </div>\
+        </div>\
+        \
+        <!-- Game Over Screen -->\
+        <div id="game-over-screen" class="hidden">\
+            <div class="card p-8 md:p-12 text-center">\
+                <h1 class="text-5xl font-bold text-yellow-300 mb-6">Game Over!</h1>\
+                <p id="winner-text" class="text-3xl text-white mb-8">Winner!</p>\
+                <button id="play-again-btn" class="btn-primary w-full max-w-sm mx-auto text-xl hidden">Play Again</button>\
+            </div>\
+        </div>\
+\
+    </div>\
+    \
+    <!-- Toast Notification -->\
+    <div id="toast" class="hidden opacity-0 transition-opacity duration-500 fixed bottom-5 right-5 text-white text-lg font-semibold px-6 py-3 rounded-lg shadow-xl z-50">\
+        Toast message\
+    </div>\
+    \
+    <!-- Modal -->\
+    <div id="modal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center z-40 p-4">\
+        <div class="card p-6 w-full max-w-md">\
+            <div class="flex justify-between items-center mb-4">\
+                <h2 id="modal-title" class="text-2xl font-bold text-yellow-300">Modal Title</h2>\
+                <button id="modal-close-btn" class="text-3xl text-white hover:text-yellow-300">&times;</button>\
+            </div>\
+            <div id="modal-body" class="text-white">\
+                <!-- Modal content injected here -->\
+            </div>\
+        </div>\
+    </div>\
+\
+</body>\
+</html>\
+\
+}
